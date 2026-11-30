@@ -11,6 +11,24 @@ import { useState, useEffect } from "react";
 
 const NARROW_QUERY = "(max-width: 760px)";
 
+// Sidebar width: draggable between these bounds, remembered across visits.
+const SIDEBAR_DEFAULT_W = 248;
+const SIDEBAR_MIN_W = 200;
+const SIDEBAR_MAX_W = 420;
+const SIDEBAR_W_KEY = "ds-sidebar-width";
+const clampWidth = (w) => Math.round(Math.min(SIDEBAR_MAX_W, Math.max(SIDEBAR_MIN_W, w)));
+const loadWidth = () => {
+  try {
+    const saved = Number(window.localStorage.getItem(SIDEBAR_W_KEY));
+    return saved ? clampWidth(saved) : SIDEBAR_DEFAULT_W;
+  } catch {
+    return SIDEBAR_DEFAULT_W;
+  }
+};
+const saveWidth = (w) => {
+  try { window.localStorage.setItem(SIDEBAR_W_KEY, String(w)); } catch { /* storage unavailable */ }
+};
+
 // Design tokens shared by the shell and by screens rendered outside it (App.jsx).
 // Drop into any CSS rule: `.my-root { ${DS_TOKENS} }`.
 export const DS_FONT_STACK = `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif`;
@@ -68,6 +86,47 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
   const isNarrow = () => typeof window !== "undefined" && window.matchMedia(NARROW_QUERY).matches;
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrow());
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(loadWidth);
+  const [isResizing, setIsResizing] = useState(false);
+
+  // Drag the separator line to resize the sidebar. The sidebar starts at the
+  // window's left edge, so the pointer's x position is the new width.
+  const startResize = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    setIsResizing(true);
+    let latest = sidebarWidth;
+    const onMove = (ev) => {
+      latest = clampWidth(ev.clientX);
+      setSidebarWidth(latest);
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      setIsResizing(false);
+      saveWidth(latest);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+
+  const setAndSaveWidth = (w) => {
+    const next = clampWidth(w);
+    setSidebarWidth(next);
+    saveWidth(next);
+  };
+
+  const onResizeKey = (e) => {
+    const step = e.shiftKey ? 48 : 16;
+    if (e.key === "ArrowLeft") { e.preventDefault(); setAndSaveWidth(sidebarWidth - step); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); setAndSaveWidth(sidebarWidth + step); }
+    else if (e.key === "Home") { e.preventDefault(); setAndSaveWidth(SIDEBAR_MIN_W); }
+    else if (e.key === "End") { e.preventDefault(); setAndSaveWidth(SIDEBAR_MAX_W); }
+  };
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -89,7 +148,10 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
   };
 
   return (
-    <div className={"ds-window" + (sidebarOpen ? "" : " ds-collapsed")}>
+    <div
+      className={"ds-window" + (sidebarOpen ? "" : " ds-collapsed") + (isResizing ? " ds-resizing" : "")}
+      style={{ "--ds-sidebar-w": sidebarWidth + "px" }}
+    >
       <style>{`
         .ds-window {
           ${DS_TOKENS}
@@ -112,6 +174,36 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
           transition: grid-template-columns 0.35s var(--ds-ease);
         }
         .ds-window.ds-collapsed { grid-template-columns: 0px minmax(0, 1fr); }
+
+        /* ── Sidebar resize handle: sits on the separator line ── */
+        .ds-resizer {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: calc(var(--ds-sidebar-w) - 4px);
+          width: 8px;
+          z-index: 10;
+          cursor: col-resize;
+          touch-action: none;
+          outline: none;
+        }
+        .ds-resizer::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: 3px;
+          width: 2px;
+          background: var(--ds-accent);
+          opacity: 0;
+          transition: opacity 0.15s ease 0.1s;
+        }
+        .ds-resizer:hover::after,
+        .ds-resizer:focus-visible::after,
+        .ds-resizing .ds-resizer::after { opacity: 0.6; transition-delay: 0s; }
+        .ds-collapsed .ds-resizer { display: none; }
+        /* Follow the pointer exactly while dragging, and keep text from being selected */
+        .ds-window.ds-resizing { transition: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
 
         /* ── Traffic lights (fixed so they stay put when the sidebar collapses) ── */
         .ds-traffic {
@@ -324,6 +416,7 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
           }
           .ds-collapsed .ds-sidebar { transform: translateX(-100%); box-shadow: none; }
           .ds-toolbar, .ds-collapsed .ds-toolbar { padding-left: 88px; }
+          .ds-resizer { display: none; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -336,6 +429,21 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
         <button className="ds-light ds-light-min" onClick={() => setSidebarOpen(o => !o)} aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}>−</button>
         <button className="ds-light ds-light-max" onClick={toggleFullscreen} aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"} title={isFullscreen ? "Exit full screen" : "Enter full screen"}>{isFullscreen ? "↙" : "↗"}</button>
       </div>
+
+      <div
+        className="ds-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        aria-valuenow={sidebarWidth}
+        aria-valuemin={SIDEBAR_MIN_W}
+        aria-valuemax={SIDEBAR_MAX_W}
+        tabIndex={sidebarOpen ? 0 : -1}
+        title="Drag to resize · double-click to reset"
+        onPointerDown={startResize}
+        onDoubleClick={() => setAndSaveWidth(SIDEBAR_DEFAULT_W)}
+        onKeyDown={onResizeKey}
+      />
 
       <aside className="ds-sidebar" aria-hidden={!sidebarOpen} inert={sidebarOpen ? undefined : ""}>
         <div className="ds-sidebar-inner">
