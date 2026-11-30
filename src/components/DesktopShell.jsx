@@ -82,9 +82,10 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
   };
 
   // On narrow screens the sidebar overlays the workspace, so picking an item closes it.
-  const handleItemClick = (onClick) => {
-    onClick();
-    if (isNarrow()) setSidebarOpen(false);
+  // Items marked keepOpen (e.g. a disclosure toggle) leave it open.
+  const handleItemClick = (item) => {
+    item.onClick();
+    if (!item.keepOpen && isNarrow()) setSidebarOpen(false);
   };
 
   return (
@@ -214,6 +215,13 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
         .ds-item.ds-active:hover { background: var(--ds-accent); }
         .ds-item.ds-active { background: var(--ds-accent); color: #FFFFFF; }
         .ds-item.ds-active svg { color: #FFFFFF; }
+        .ds-item .ds-item-chevron {
+          margin-left: auto;
+          color: var(--ds-secondary-label);
+          font-size: var(--ds-callout);
+          transition: transform 0.25s var(--apple-ease-out);
+        }
+        .ds-item-chevron.open { transform: rotate(180deg); }
         .ds-item:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -2px; }
         .ds-sidebar-footer {
           border-top: 1px solid var(--apple-border);
@@ -319,7 +327,7 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .ds-window, .ds-toolbar, .ds-sidebar, .ds-item, .ds-tool-btn, .ds-light { transition: none; }
+          .ds-window, .ds-toolbar, .ds-sidebar, .ds-item, .ds-item-chevron, .ds-tool-btn, .ds-light { transition: none; }
         }
       `}</style>
 
@@ -336,18 +344,23 @@ export default function DesktopShell({ title, subtitle, sidebarHeader, sections,
             {sections.map(section => (
               <div className="ds-section" key={section.label}>
                 <div className="ds-section-label">{section.label}</div>
-                {section.items.map(item => (
+                {(section.items || []).map(item => (
                   <button
                     key={item.id}
                     className={"ds-item" + (item.active ? " ds-active" : "")}
-                    onClick={() => handleItemClick(item.onClick)}
+                    onClick={() => handleItemClick(item)}
                     aria-current={item.active ? "page" : undefined}
+                    aria-expanded={item.expanded}
                     title={item.label}
                   >
                     {item.icon && <SidebarIcon name={item.icon} />}
                     <span>{item.label}</span>
+                    {item.expanded !== undefined && (
+                      <span className={"ds-item-chevron" + (item.expanded ? " open" : "")} aria-hidden="true">▾</span>
+                    )}
                   </button>
                 ))}
+                {section.content}
               </div>
             ))}
           </nav>

@@ -834,6 +834,38 @@ export default function App({ onBack, firstName, surname, teacher }) {
       items: [{ id: "menu", label: "Writing Dashboard", icon: "back", onClick: handleBack }]
     },
     {
+      label: "Language Help",
+      items: [{
+        id: "lang-help",
+        label: drawerOpen ? "Hide language help" : "Show language help",
+        icon: "book",
+        expanded: drawerOpen,
+        keepOpen: true,
+        onClick: () => setDrawerOpen(o => !o)
+      }],
+      content: (
+        <div className="mit-sidebar-drawer">
+          <LanguageHelpDrawer
+            open={drawerOpen}
+            closed={{
+              connectors: connectorsClosed,
+              agreement: agreementClosed,
+              tenses: tensesClosed,
+              punctuation: punctuationClosed,
+              structure: structureClosed
+            }}
+            toggle={{
+              connectors: () => setConnectorsClosed(c => !c),
+              agreement: () => setAgreementClosed(c => !c),
+              tenses: () => setTensesClosed(c => !c),
+              punctuation: () => setPunctuationClosed(c => !c),
+              structure: () => setStructureClosed(c => !c)
+            }}
+          />
+        </div>
+      )
+    },
+    {
       // Page structure only; choosing a text happens in the Step 1 dropdown.
       label: "Steps",
       items: [
@@ -856,16 +888,6 @@ export default function App({ onBack, firstName, surname, teacher }) {
           <div>👤 {firstName} {surname}</div>
           <div>📚 {teacher}'s class</div>
         </>
-      }
-      toolbarActions={
-        <button
-          className="ds-tool-btn"
-          onClick={() => setDrawerOpen(o => !o)}
-          aria-expanded={drawerOpen}
-          aria-pressed={drawerOpen}
-        >
-          📚 Language Help
-        </button>
       }
     >
     <div style={{
@@ -1181,6 +1203,14 @@ export default function App({ onBack, firstName, surname, teacher }) {
         .mit-lang-list { margin: 0; padding-left: 18px; }
         .mit-lang-list li { margin-bottom: 5px; }
         .mit-lang-list li:last-child { margin-bottom: 0; }
+        /* Drawer lives in the narrow sidebar: tighter padding and type */
+        .mit-sidebar-drawer .mit-drawer-wrap.open { margin: 6px 0 0; }
+        .mit-sidebar-drawer .mit-drawer { padding: 2px 12px 6px; border-radius: 10px; }
+        .mit-sidebar-drawer .mit-lang-sec-toggle { padding: 10px 6px; margin: 0 -6px; width: calc(100% + 12px); gap: 6px; }
+        .mit-sidebar-drawer .mit-lang-sec-title { font-size: var(--ds-callout); }
+        .mit-sidebar-drawer .mit-lang-sec-inner { font-size: var(--ds-callout); line-height: 1.5; padding-bottom: 10px; }
+        .mit-sidebar-drawer .mit-lang-list { padding-left: 16px; }
+        .mit-sidebar-drawer .mit-conn-pill { font-size: 11px; padding: 2px 8px; margin: 0 4px 4px 0; }
         .mit-wrong { color: #D70015; font-weight: 600; }
         .mit-right { color: #248A3D; font-weight: 600; }
 
@@ -1217,23 +1247,6 @@ export default function App({ onBack, firstName, surname, teacher }) {
         </header>
 
         <>
-        <LanguageHelpDrawer
-          open={drawerOpen}
-          closed={{
-            connectors: connectorsClosed,
-            agreement: agreementClosed,
-            tenses: tensesClosed,
-            punctuation: punctuationClosed,
-            structure: structureClosed
-          }}
-          toggle={{
-            connectors: () => setConnectorsClosed(c => !c),
-            agreement: () => setAgreementClosed(c => !c),
-            tenses: () => setTensesClosed(c => !c),
-            punctuation: () => setPunctuationClosed(c => !c),
-            structure: () => setStructureClosed(c => !c)
-          }}
-        />
 
         <section id="mit-step-1" style={cardStyle}>
           <h2 style={stepTitleStyle}>
