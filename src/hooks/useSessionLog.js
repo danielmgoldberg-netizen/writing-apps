@@ -2,7 +2,7 @@ import { useRef, useEffect } from "react";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SESSION LOGGING
-// One Airtable record per session (= one API call), not one per attempt.
+// One Google Sheet row per session, not one per attempt.
 // A session is one text worked on by one student. It ends when the student
 // picks another text, clicks "New text", goes back to the Writing Dashboard,
 // or closes / leaves the page. Sessions with zero graded attempts are never

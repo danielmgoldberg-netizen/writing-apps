@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import DesktopShell from "../components/DesktopShell.jsx";
 import useSessionLog from "../hooks/useSessionLog.js";
 
-// Logging: one Airtable record per session, see ../hooks/useSessionLog.js
+// Logging: one Google Sheet row per session, see ../hooks/useSessionLog.js
 
 const TEXTS = [
   {
